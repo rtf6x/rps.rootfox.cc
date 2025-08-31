@@ -8,7 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3803;
 const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
 app.set('view engine', 'ejs');
