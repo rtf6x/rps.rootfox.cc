@@ -1,0 +1,66 @@
+<!doctype html>
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Комната <%= roomId %> — RPS</title>
+    <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+<div class="wrap">
+    <header class="top between">
+        <div class="row gap">
+            <a class="muted" href="/">← На главную</a>
+            <div class="badge">Комната: <code id="roomCode"><%= roomId %></code></div>
+        </div>
+        <div class="row gap">
+            <button class="btn ghost" id="copyLinkBtn" title="Скопировать ссылку">🔗 Копировать ссылку</button>
+        </div>
+    </header>
+
+    <main class="grid">
+        <section class="card p2">
+            <h2>Игроки</h2>
+            <ul id="players" class="players"></ul>
+        </section>
+
+        <section class="card p2">
+            <div class="row between">
+                <div>
+                    <label for="name">Твоё имя</label>
+                    <input id="name" type="text" maxlength="24" placeholder="Игрок"/>
+                </div>
+                <div class="self-end">
+                    <button id="saveNameBtn" class="btn ghost">Сохранить</button>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div id="lobby" class="state">
+                <p>Нажми <b>Готов</b> и дождись остальных. Как только все будут готовы — начнётся раунд.</p>
+                <button id="readyBtn" class="btn">Готов</button>
+            </div>
+
+            <div id="countdown" class="state hidden center">
+                <div class="timer" id="timer">7</div>
+                <div class="choices row gap center">
+                    <button class="choice" data-choice="rock">✊ Камень</button>
+                    <button class="choice" data-choice="paper">✋ Бумага</button>
+                    <button class="choice" data-choice="scissors">✌️ Ножницы</button>
+                </div>
+                <p class="muted">Выбери до конца таймера.</p>
+            </div>
+
+            <div id="reveal" class="state hidden">
+                <h3>Результаты</h3>
+                <div id="results" class="results"></div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>window.__ROOM_ID__ = '<%= roomId %>';</script>
+<script src="/js/room.js"></script>
+</body>
+</html>

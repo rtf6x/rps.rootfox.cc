@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Камень–Ножницы–Бумага</title>
+    <link rel="stylesheet" href="/css/styles.css"/>
+</head>
+<body>
+<div class="wrap">
+    <header class="top">
+        <h1>✊ ✋ ✌️ Камень–Ножницы–Бумага</h1>
+    </header>
+
+    <main class="card p2 center">
+        <h2>Создай комнату</h2>
+        <p>Ссылка будет готова к отправке друзьям.</p>
+        <a class="btn" href="/create">Создать комнату</a>
+
+        <div class="divider"></div>
+
+        <h3>…или присоединись по ссылке</h3>
+        <form class="row gap" onsubmit="event.preventDefault(); joinRoom();">
+            <input id="roomInput" type="text" placeholder="Вставь ссылку комнаты или её ID" aria-label=""/>
+            <button class="btn" type="submit">Вперёд</button>
+        </form>
+    </main>
+</div>
+
+<script>
+  function joinRoom() {
+    const v = document.getElementById('roomInput').value.trim();
+    if (!v) return;
+    try {
+      const url = new URL(v);
+      const parts = url.pathname.split('/');
+      const id = parts[2] || parts.pop();
+      if (id) window.location.href = '/r/' + id.toLowerCase();
+      else alert('Не удалось распознать ID комнаты.');
+    } catch (e) {
+      // Not a full URL, treat as raw id
+      window.location.href = '/r/' + v.toLowerCase();
+    }
+  }
+</script>
+</body>
+</html>
