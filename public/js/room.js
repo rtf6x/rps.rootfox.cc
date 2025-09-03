@@ -1,150 +1,258 @@
 (function () {
   const roomId = window.__ROOM_ID__;
   const socket = io();
+  const t = (k) => (window.i18n && window.i18n.t) ? window.i18n.t(k) : k;
 
+  // ---------- DOM ----------
+  let myId = null;
   const el = {
     players: document.getElementById('players'),
     name: document.getElementById('name'),
     saveNameBtn: document.getElementById('saveNameBtn'),
     readyBtn: document.getElementById('readyBtn'),
     lobby: document.getElementById('lobby'),
-    countdown: document.getElementById('countdown'),
-    timer: document.getElementById('timer'),
     reveal: document.getElementById('reveal'),
     results: document.getElementById('results'),
     copyLinkBtn: document.getElementById('copyLinkBtn'),
+    publicToggle: document.getElementById('publicToggle'),
+    publicToggleLabel: document.getElementById('publicToggleLabel'),
   };
 
-  // Default name from localStorage or random
+  socket.on('connect', () => { myId = socket.id; });
+
+  // ---------- FULLSCREEN OVERLAY TIMER ----------
+  let overlay = null, panel = null, digitWrap = null, digitA = null, digitB = null, useA = true, overlayChoices = null;
+
+  function buildOverlay() {
+    overlay = document.createElement('div'); overlay.id = 'timerOverlay';
+    panel = document.createElement('div'); panel.className = 'panel';
+
+    digitWrap = document.createElement('div'); digitWrap.className = 'digit-wrap';
+    digitA = document.createElement('div'); digitA.className = 'digit';
+    digitB = document.createElement('div'); digitB.className = 'digit';
+    digitWrap.appendChild(digitA); digitWrap.appendChild(digitB);
+
+    overlayChoices = document.createElement('div'); overlayChoices.className = 'overlay-choices';
+    ['rock','paper','scissors'].forEach(key => {
+      const b = document.createElement('button');
+      b.className = 'choice';
+      b.setAttribute('data-choice', key);
+      b.textContent = t('choice.' + key);
+      overlayChoices.appendChild(b);
+    });
+
+    panel.appendChild(digitWrap);
+    panel.appendChild(overlayChoices);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    // Choice delegation
+    overlay.addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice');
+      if (!btn || !overlay.contains(btn)) return;
+      const choice = btn.getAttribute('data-choice');
+      if (!choice) return;
+      markChoice(choice);
+      socket.emit('choose', choice);
+    });
+  }
+
+  function showOverlay() {
+    if (!overlay) buildOverlay();
+    // refresh labels (i18n may switch)
+    overlay.querySelectorAll('.choice').forEach(btn => {
+      const key = btn.getAttribute('data-choice');
+      btn.textContent = t('choice.' + key);
+    });
+    overlay.classList.add('show');
+    document.body.classList.add('overlay-active');
+  }
+
+  function hideOverlay() {
+    document.body.classList.remove('overlay-active');
+    if (!overlay) return;
+    overlay.classList.remove('show');
+    setTimeout(() => {
+      overlay?.parentNode?.removeChild(overlay);
+      overlay = panel = digitWrap = digitA = digitB = overlayChoices = null;
+      useA = true;
+    }, 220);
+  }
+
+  function setOverlayDigit(n) {
+    if (!overlay) buildOverlay();
+    const incoming = useA ? digitA : digitB;
+    const outgoing = useA ? digitB : digitA;
+
+    incoming.textContent = String(n);
+    incoming.classList.remove('out'); void incoming.offsetWidth; incoming.classList.add('in');
+
+    if (outgoing && outgoing.textContent) {
+      outgoing.classList.remove('in'); void outgoing.offsetWidth; outgoing.classList.add('out');
+    }
+    useA = !useA;
+  }
+
+  // ---------- Name / Ready ----------
   const storedName = localStorage.getItem('rpsName');
-  el.name.value = storedName || `Игрок-${Math.random().toString(36).slice(2, 6)}`;
+  const defaultName = storedName || `Player-${Math.random().toString(36).slice(2, 6)}`;
+  if (el.name) el.name.value = defaultName;
+  socket.emit('joinRoom', { roomId, name: el.name ? el.name.value : defaultName });
 
-  // Join socket room
-  socket.emit('joinRoom', {roomId, name: el.name.value});
-
-  el.saveNameBtn.addEventListener('click', () => {
-    const v = el.name.value.trim();
+  el.saveNameBtn && el.saveNameBtn.addEventListener('click', () => {
+    const v = (el.name?.value || '').trim();
     if (!v) return;
     localStorage.setItem('rpsName', v);
     socket.emit('setName', v);
   });
 
-  // Ready toggle
   let isReady = false;
-  el.readyBtn.addEventListener('click', () => {
+  function updateReadyButton() {
+    if (el.readyBtn) el.readyBtn.textContent = isReady ? t('room.readyBtn.notReady') : t('room.readyBtn.ready');
+  }
+  el.readyBtn && el.readyBtn.addEventListener('click', () => {
     isReady = !isReady;
-    el.readyBtn.textContent = isReady ? 'Не готов' : 'Готов';
+    updateReadyButton();
     socket.emit('setReady', isReady);
   });
 
-  // Copy room link
-  el.copyLinkBtn.addEventListener('click', async () => {
+  // Copy link
+  el.copyLinkBtn && el.copyLinkBtn.addEventListener('click', async () => {
     const url = window.location.href;
-    try {
+    try{
       await navigator.clipboard.writeText(url);
-      el.copyLinkBtn.textContent = 'Ссылка скопирована!';
-      setTimeout(() => el.copyLinkBtn.textContent = '🔗 Копировать ссылку', 1200);
-    } catch (err) {
-      alert(url);
+      el.copyLinkBtn.textContent = t('header.copy_done');
+      setTimeout(() => el.copyLinkBtn.textContent = t('header.copy_link'), 1200);
+    }catch{ alert(url); }
+  });
+
+  // Visibility (host only)
+  function setVisibilityUI(isHost, isPublic) {
+    if (!el.publicToggle) return;
+    el.publicToggle.checked = !!isPublic;
+    el.publicToggle.disabled = !isHost;
+    if (el.publicToggleLabel) {
+      el.publicToggleLabel.textContent = isPublic ? (t('room.visibility.on') || 'Public') : (t('room.visibility.off') || 'Hidden');
+    }
+    const wrap = el.publicToggle.closest('.switch');
+    if (wrap) wrap.classList.toggle('disabled', !isHost);
+  }
+  el.publicToggle && el.publicToggle.addEventListener('change', () => {
+    socket.emit('setVisibility', el.publicToggle.checked);
+    if (el.publicToggleLabel) {
+      el.publicToggleLabel.textContent = el.publicToggle.checked ? (t('room.visibility.on') || 'Public') : (t('room.visibility.off') || 'Hidden');
     }
   });
 
-  // Choice buttons
+  // ---------- Choices highlight (used on overlay too) ----------
   let selectedChoice = null;
-
-  function setSelected(btn) {
-    document.querySelectorAll('.choice').forEach(b => b.classList.remove('selected'));
-    if (btn) btn.classList.add('selected');
+  function markChoice(choice) {
+    selectedChoice = choice;
+    document.querySelectorAll('.choice').forEach(b => {
+      const c = b.getAttribute('data-choice');
+      b.classList.toggle('selected', c === choice);
+    });
   }
 
-  document.querySelectorAll('.choice').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const choice = btn.getAttribute('data-choice');
-      selectedChoice = choice;
-      setSelected(btn);
-      socket.emit('choose', choice);
-    });
-  });
-
-  // Render players list
+  // ---------- Render players ----------
   function renderPlayers(state) {
+    if (!el.players) return;
     el.players.innerHTML = '';
-    state.players.forEach(p => {
+    (state.players || []).forEach(p => {
       const li = document.createElement('li');
       const dot = document.createElement('div');
       dot.className = 'dot' + (p.ready ? ' ready' : '');
       const name = document.createElement('div');
-      name.textContent = p.name;
+      name.className = 'name';
+      name.textContent = p.name + (p.id === state.hostId ? '' : '');
       const host = document.createElement('div');
-      if (p.id === state.hostId) {
-        host.textContent = 'хост';
-        host.className = 'host';
-      }
-      li.appendChild(dot);
-      li.appendChild(name);
-      li.appendChild(host);
+      if (p.id === state.hostId) { host.textContent = 'host'; host.className = 'host'; }
+      li.appendChild(dot); li.appendChild(name); li.appendChild(host);
       el.players.appendChild(li);
     });
   }
 
-  function show(stateName) {
-    [el.lobby, el.countdown, el.reveal].forEach(x => x.classList.add('hidden'));
-    if (stateName === 'lobby') el.lobby.classList.remove('hidden');
-    if (stateName === 'countdown') el.countdown.classList.remove('hidden');
-    if (stateName === 'reveal') el.reveal.classList.remove('hidden');
-  }
-
-  // Socket listeners
+  // ---------- Socket state ----------
   socket.on('roomState', (state) => {
     renderPlayers(state);
 
+    // keep ready button in sync from server
+    const me = (state.players || []).find(p => p.id === myId);
+    isReady = !!(me && me.ready);
+    updateReadyButton();
+
+    const isHost = myId && state.hostId === myId;
+    setVisibilityUI(!!isHost, state.isPublic);
+
     if (state.phase === 'lobby') {
-      show('lobby');
-      isReady = false;
-      selectedChoice = null;
-      setSelected(null);
-      el.readyBtn.textContent = 'Готов';
-    }
-    if (state.phase === 'countdown') {
-      show('countdown');
-    }
-    if (state.phase === 'reveal') {
-      show('reveal');
+      hideOverlay();
+      el.lobby && el.lobby.classList.remove('hidden');
+      el.reveal && el.reveal.classList.add('hidden');
+      markChoice('__none__');
+    } else if (state.phase === 'countdown') {
+      // user joined mid-round -> ensure overlay is visible with current remaining seconds
+      if (!overlay) {
+        showOverlay();
+        if (typeof state.countdownRemaining === 'number' && state.countdownRemaining > 0) {
+          setOverlayDigit(state.countdownRemaining);
+        }
+      }
+      el.lobby && el.lobby.classList.add('hidden');
+      el.reveal && el.reveal.classList.add('hidden');
+    } else if (state.phase === 'reveal') {
+      hideOverlay();
+      el.reveal && el.reveal.classList.remove('hidden');
+      el.lobby && el.lobby.classList.add('hidden');
     }
   });
 
-  socket.on('gameStarting', ({seconds}) => {
-    show('countdown');
-    el.timer.textContent = seconds;
+  socket.on('gameStarting', ({ seconds }) => {
+    showOverlay();
+    setOverlayDigit(seconds);
   });
 
-  socket.on('tick', ({seconds}) => {
-    el.timer.textContent = seconds;
+  socket.on('tick', ({ seconds }) => {
+    setOverlayDigit(seconds);
   });
 
-  socket.on('results', ({winnerChoice, winnerIds, players}) => {
-    show('reveal');
+  socket.on('results', ({ winnerChoice, winnerIds, players }) => {
+    hideOverlay();
+    if (!el.results) return;
+    if (el.reveal) el.reveal.classList.remove('hidden');
+    if (el.lobby) el.lobby.classList.add('hidden');
+
     el.results.innerHTML = '';
-
     const choiceLabel = {
-      rock: '✊ Камень',
-      paper: '✋ Бумага',
-      scissors: '✌️ Ножницы',
+      rock: t('choice.rock'),
+      paper: t('choice.paper'),
+      scissors: t('choice.scissors'),
       null: '—'
     };
 
-    players.forEach(p => {
+    players.forEach((p, idx) => {
       const card = document.createElement('div');
       card.className = 'result-card' + (winnerIds.includes(p.id) ? ' win' : '');
+      card.style.animationDelay = (idx * 40) + 'ms';
       const name = document.createElement('div');
       name.className = 'name';
       name.textContent = p.name;
       const c = document.createElement('div');
       c.className = 'choice';
       c.textContent = choiceLabel[p.choice || 'null'];
-      card.appendChild(name);
-      card.appendChild(c);
+      card.appendChild(name); card.appendChild(c);
       el.results.appendChild(card);
     });
+  });
+
+  // Rebuild overlay choice labels if lang switched during countdown
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'langSwitch' && overlay) {
+      setTimeout(() => {
+        overlay.querySelectorAll('.choice').forEach(btn => {
+          const key = btn.getAttribute('data-choice');
+          btn.textContent = t('choice.' + key);
+        });
+      }, 0);
+    }
   });
 })();

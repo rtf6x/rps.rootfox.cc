@@ -1,47 +1,71 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>Камень–Ножницы–Бумага</title>
-    <link rel="stylesheet" href="/css/styles.css"/>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title><%= meta.title %></title>
+    <meta name="description" content="<%= meta.desc %>">
+    <link rel="canonical" href="<%= meta.url %>">
+
+    <!-- Icons -->
+    <link rel="icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <meta name="theme-color" content="#111">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="<%= siteName %>" />
+    <meta property="og:title" content="<%= meta.title %>" />
+    <meta property="og:description" content="<%= meta.desc %>" />
+    <meta property="og:url" content="<%= meta.url %>" />
+    <meta property="og:image" content="<%= meta.image %>" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<%= meta.title %>" />
+    <meta name="twitter:description" content="<%= meta.desc %>" />
+    <meta name="twitter:image" content="<%= meta.image %>" />
+
+    <link rel="stylesheet" href="/css/styles.css" />
 </head>
-<body>
+<body data-page="index">
 <div class="wrap">
-    <header class="top">
-        <h1>✊ ✋ ✌️ Камень–Ножницы–Бумага</h1>
+    <header class="top between">
+        <div class="row gap">
+            <img class="logo" src="/logo.png" alt="<%= siteName %> logo" />
+            <h1 class="brand-title" data-i18n="app.title">Rock–Paper–Scissors</h1>
+        </div>
+        <div class="row gap">
+            <p class="muted small" data-i18n="app.tagline">Tiny Socket.IO + EJS game. No signup, no database.</p>
+            <button id="langSwitch" class="btn ghost tiny" title="Language">EN</button>
+        </div>
     </header>
 
-    <main class="card p2 center">
-        <h2>Создай комнату</h2>
-        <p>Ссылка будет готова к отправке друзьям.</p>
-        <a class="btn" href="/create">Создать комнату</a>
+    <main>
+        <!-- Marketing / CTA -->
+        <section class="hero center">
+            <h2 class="hero-title" data-i18n="index.create.title">Create a room</h2>
+            <p class="hero-lead muted" data-i18n="index.hero.lead">
+                Spin up a room in seconds, share the link with friends, and play in real time. No signup, no database.
+            </p>
+            <a class="btn big" href="/create" data-i18n="index.create.button">Create room</a>
+        </section>
 
-        <div class="divider"></div>
-
-        <h3>…или присоединись по ссылке</h3>
-        <form class="row gap" onsubmit="event.preventDefault(); joinRoom();">
-            <input id="roomInput" type="text" placeholder="Вставь ссылку комнаты или её ID" aria-label=""/>
-            <button class="btn" type="submit">Вперёд</button>
-        </form>
+        <!-- Public rooms -->
+        <section class="list-block">
+            <div class="row between">
+                <h2 data-i18n="index.public.title">Public rooms</h2>
+                <button class="btn ghost tiny" id="refreshRooms" data-i18n="index.public.refresh">Refresh</button>
+            </div>
+            <ul class="rooms" id="roomsList"></ul>
+            <p class="muted" id="noRooms" data-i18n="index.public.empty">No public rooms</p>
+        </section>
     </main>
 </div>
 
-<script>
-  function joinRoom() {
-    const v = document.getElementById('roomInput').value.trim();
-    if (!v) return;
-    try {
-      const url = new URL(v);
-      const parts = url.pathname.split('/');
-      const id = parts[2] || parts.pop();
-      if (id) window.location.href = '/r/' + id.toLowerCase();
-      else alert('Не удалось распознать ID комнаты.');
-    } catch (e) {
-      // Not a full URL, treat as raw id
-      window.location.href = '/r/' + v.toLowerCase();
-    }
-  }
-</script>
+<script src="/js/i18n.js"></script>
+<script src="/js/index.js"></script>
 </body>
 </html>
