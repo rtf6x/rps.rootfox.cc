@@ -305,7 +305,10 @@ input:focus {
 
 .players .tag {
     color: var(--muted);
-    font-size: 12px
+    font-size: 12px;
+    padding: 2px 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
 }
 
 .dot {

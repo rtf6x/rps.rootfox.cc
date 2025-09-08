@@ -1,3 +1,4 @@
+// public/js/room.js
 (function () {
   const roomId = window.__ROOM_ID__;
   const socket = io();
@@ -24,29 +25,35 @@
   let overlay = null, panel = null, digitWrap = null, digitA = null, digitB = null, useA = true, overlayChoices = null;
 
   function buildOverlay() {
-    overlay = document.createElement('div'); overlay.id = 'timerOverlay';
-    panel = document.createElement('div'); panel.className = 'panel';
+    overlay = document.createElement('div');
+    overlay.id = 'timerOverlay';
 
-    digitWrap = document.createElement('div'); digitWrap.className = 'digit-wrap';
-    digitA = document.createElement('div'); digitA.className = 'digit';
-    digitB = document.createElement('div'); digitB.className = 'digit';
-    digitWrap.appendChild(digitA); digitWrap.appendChild(digitB);
+    panel = document.createElement('div');
+    panel.className = 'panel';
 
-    overlayChoices = document.createElement('div'); overlayChoices.className = 'overlay-choices';
-    ['rock','paper','scissors'].forEach(key => {
-      const b = document.createElement('button');
-      b.className = 'choice';
-      b.setAttribute('data-choice', key);
-      b.textContent = t('choice.' + key);
-      overlayChoices.appendChild(b);
-    });
+    digitWrap = document.createElement('div');
+    digitWrap.className = 'digit-wrap';
+
+    // double-buffer digits for smooth crossfade
+    digitA = document.createElement('div');
+    digitA.className = 'digit';
+    digitB = document.createElement('div');
+    digitB.className = 'digit';
+    digitWrap.appendChild(digitA);
+    digitWrap.appendChild(digitB);
+
+    overlayChoices = document.createElement('div');
+    overlayChoices.className = 'overlay-choices';
 
     panel.appendChild(digitWrap);
     panel.appendChild(overlayChoices);
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
 
-    // Choice delegation
+    // initial choices
+    rebuildOverlayChoices();
+
+    // clicks on overlay choices
     overlay.addEventListener('click', (e) => {
       const btn = e.target.closest('.choice');
       if (!btn || !overlay.contains(btn)) return;
@@ -57,13 +64,23 @@
     });
   }
 
+  function rebuildOverlayChoices() {
+    if (!overlayChoices) return;
+    overlayChoices.innerHTML = '';
+    ['rock', 'paper', 'scissors'].forEach((key) => {
+      const b = document.createElement('button');
+      b.className = 'choice';
+      b.setAttribute('data-choice', key);
+      b.textContent = t('choice.' + key);
+      overlayChoices.appendChild(b);
+    });
+    // restore selected highlight if any
+    if (selectedChoice) markChoice(selectedChoice);
+  }
+
   function showOverlay() {
     if (!overlay) buildOverlay();
-    // refresh labels (i18n may switch)
-    overlay.querySelectorAll('.choice').forEach(btn => {
-      const key = btn.getAttribute('data-choice');
-      btn.textContent = t('choice.' + key);
-    });
+    rebuildOverlayChoices(); // refresh labels (i18n)
     overlay.classList.add('show');
     document.body.classList.add('overlay-active');
   }
@@ -72,6 +89,7 @@
     document.body.classList.remove('overlay-active');
     if (!overlay) return;
     overlay.classList.remove('show');
+    // hard remove after transition so it never sticks
     setTimeout(() => {
       overlay?.parentNode?.removeChild(overlay);
       overlay = panel = digitWrap = digitA = digitB = overlayChoices = null;
@@ -85,10 +103,15 @@
     const outgoing = useA ? digitB : digitA;
 
     incoming.textContent = String(n);
-    incoming.classList.remove('out'); void incoming.offsetWidth; incoming.classList.add('in');
+    incoming.classList.remove('out');
+    // restart 'in' animation
+    void incoming.offsetWidth; // force reflow
+    incoming.classList.add('in');
 
     if (outgoing && outgoing.textContent) {
-      outgoing.classList.remove('in'); void outgoing.offsetWidth; outgoing.classList.add('out');
+      outgoing.classList.remove('in');
+      void outgoing.offsetWidth;
+      outgoing.classList.add('out');
     }
     useA = !useA;
   }
@@ -144,7 +167,7 @@
     }
   });
 
-  // ---------- Choices highlight (used on overlay too) ----------
+  // ---------- Choices (highlight used by overlay too) ----------
   let selectedChoice = null;
   function markChoice(choice) {
     selectedChoice = choice;
@@ -160,14 +183,31 @@
     el.players.innerHTML = '';
     (state.players || []).forEach(p => {
       const li = document.createElement('li');
+
       const dot = document.createElement('div');
       dot.className = 'dot' + (p.ready ? ' ready' : '');
-      const name = document.createElement('div');
-      name.className = 'name';
-      name.textContent = p.name + (p.id === state.hostId ? '' : '');
+
+      const nameWrap = document.createElement('div');
+      nameWrap.className = 'name';
+      // name + optional wins badge (shown only if server supplies p.wins)
+      nameWrap.textContent = p.name;
+      if (typeof p.wins === 'number') {
+        const wins = document.createElement('span');
+        wins.className = 'tag';
+        wins.style.marginLeft = '8px';
+        wins.textContent = `${p.wins}`;
+        nameWrap.appendChild(wins);
+      }
+
       const host = document.createElement('div');
-      if (p.id === state.hostId) { host.textContent = 'host'; host.className = 'host'; }
-      li.appendChild(dot); li.appendChild(name); li.appendChild(host);
+      if (p.id === state.hostId) {
+        host.textContent = 'host';
+        host.className = 'host';
+      }
+
+      li.appendChild(dot);
+      li.appendChild(nameWrap);
+      li.appendChild(host);
       el.players.appendChild(li);
     });
   }
@@ -178,8 +218,10 @@
 
     // keep ready button in sync from server
     const me = (state.players || []).find(p => p.id === myId);
-    isReady = !!(me && me.ready);
-    updateReadyButton();
+    if (me) {
+      isReady = !!me.ready;
+      updateReadyButton();
+    }
 
     const isHost = myId && state.hostId === myId;
     setVisibilityUI(!!isHost, state.isPublic);
@@ -190,7 +232,7 @@
       el.reveal && el.reveal.classList.add('hidden');
       markChoice('__none__');
     } else if (state.phase === 'countdown') {
-      // user joined mid-round -> ensure overlay is visible with current remaining seconds
+      // user may join mid-round -> ensure overlay is visible with current remaining seconds
       if (!overlay) {
         showOverlay();
         if (typeof state.countdownRemaining === 'number' && state.countdownRemaining > 0) {
@@ -233,13 +275,17 @@
       const card = document.createElement('div');
       card.className = 'result-card' + (winnerIds.includes(p.id) ? ' win' : '');
       card.style.animationDelay = (idx * 40) + 'ms';
+
       const name = document.createElement('div');
       name.className = 'name';
       name.textContent = p.name;
+
       const c = document.createElement('div');
       c.className = 'choice';
       c.textContent = choiceLabel[p.choice || 'null'];
-      card.appendChild(name); card.appendChild(c);
+
+      card.appendChild(name);
+      card.appendChild(c);
       el.results.appendChild(card);
     });
   });
@@ -247,12 +293,7 @@
   // Rebuild overlay choice labels if lang switched during countdown
   document.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'langSwitch' && overlay) {
-      setTimeout(() => {
-        overlay.querySelectorAll('.choice').forEach(btn => {
-          const key = btn.getAttribute('data-choice');
-          btn.textContent = t('choice.' + key);
-        });
-      }, 0);
+      setTimeout(rebuildOverlayChoices, 0);
     }
   });
 })();

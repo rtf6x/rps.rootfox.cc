@@ -9,21 +9,20 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-const PORT = process.env.PORT || 3803;
+const PORT = process.env.PORT || 3803; // ← порт 3803 по умолчанию
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---- Site meta locals (for OG/Twitter/canonical) ----
+// ---- Site meta locals (EN by default) ----
 app.use((req, res, next) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.locals.baseUrl = baseUrl;
   res.locals.siteName = 'Socket RPS';
-  res.locals.defaultOgImage = `${baseUrl}/img/og.png`;
   res.locals.meta = {
-    title: 'Камень–Ножницы–Бумага — Socket RPS',
-    desc: 'Создай комнату, скопируй ссылку и играй в реальном времени. Без регистрации и без базы данных.',
+    title: 'Rock–Paper–Scissors — Socket RPS',
+    desc: 'Create a room, share a link, and play in real time. No signup, no database.',
     url: `${baseUrl}${req.originalUrl || '/'}`,
     image: `${baseUrl}/img/og.png`
   };
@@ -34,7 +33,10 @@ app.use((req, res, next) => {
 /**
  * rooms: Map<roomId, {
  *   id: string,
- *   players: Map<socketIdOrBotId, { id: string, name: string, ready: boolean, inRound: boolean, choice: 'rock'|'paper'|'scissors'|null }>,
+ *   players: Map<socketIdOrBotId, {
+ *     id: string, name: string, ready: boolean, inRound: boolean,
+ *     choice: 'rock'|'paper'|'scissors'|null, wins: number
+ *   }>,
  *   hostId: string|null,
  *   phase: 'lobby'|'countdown'|'reveal',
  *   isPublic: boolean,
@@ -66,6 +68,17 @@ function firstHumanId(room) {
   return null;
 }
 
+function randomChoice() {
+  const opts = ['rock', 'paper', 'scissors'];
+  return opts[Math.floor(Math.random() * opts.length)];
+}
+
+function adjustChoice(playerChoice) {
+  // console.log('playerChoice', playerChoice);
+  const opts = ['rock', 'paper', 'scissors'].filter(v => v !== playerChoice);
+  return opts[Math.floor(Math.random() * opts.length)];
+}
+
 function touch(room) {
   room.updatedAt = Date.now();
 }
@@ -86,7 +99,7 @@ function ensureRoom(roomId) {
       players: new Map(),
       hostId: null,
       phase: 'lobby',
-      isPublic: true,
+      isPublic: true, // visible on homepage by default
       roundPlayers: new Set(),
       countdownRemaining: 0,
       countdownTimer: null,
@@ -99,27 +112,20 @@ function ensureRoom(roomId) {
   return room;
 }
 
-// Add or remove bot depending on number of humans
+// Add/remove bot depending on number of humans
 function ensureBotPresence(room) {
   const botId = botIdFor(room.id);
   const humans = humanCount(room);
   const hasBot = room.players.has(botId);
 
   if (humans === 1 && !hasBot) {
-    room.players.set(botId, {id: botId, name: BOT_NAME, ready: true, inRound: false, choice: null});
-    // never assign host to bot
-    if (!room.hostId) room.hostId = firstHumanId(room);
+    room.players.set(botId, {id: botId, name: BOT_NAME, ready: true, inRound: false, choice: null, wins: 0});
+    if (!room.hostId) room.hostId = firstHumanId(room); // bot never host
     touch(room);
   } else if ((humans >= 2 || humans === 0) && hasBot) {
     room.players.delete(botId);
-    // if no humans -> room will be deleted by caller
     touch(room);
   }
-}
-
-function randomChoice() {
-  const opts = ['rock', 'paper', 'scissors'];
-  return opts[Math.floor(Math.random() * opts.length)];
 }
 
 function getPublicRoomState(room) {
@@ -133,7 +139,8 @@ function getPublicRoomState(room) {
       id: sid,
       name: p.name,
       ready: p.ready,
-      inRound: p.inRound
+      inRound: p.inRound,
+      wins: p.wins || 0
     }))
   };
 }
@@ -148,9 +155,8 @@ function decideWinners(room) {
   const entries = Array.from(room.players.entries()).filter(([sid, p]) => p.inRound);
   const choices = entries.map(([sid, p]) => p.choice).filter(Boolean);
   const distinct = Array.from(new Set(choices));
-
   if (distinct.length !== 2) {
-    return {winnerChoice: null, winners: []};
+    return {winnerChoice: null, winners: []}; // tie
   }
   const [a, b] = distinct;
   const winnerChoice = BEATS[a] === b ? a : b;
@@ -164,22 +170,23 @@ function resetToLobby(room) {
   room.countdownRemaining = 0;
   room.roundPlayers.clear();
   for (const [, p] of room.players) {
-    p.ready = !!isBotId(p.id); // бот всегда готов; люди — нет
+    p.ready = !!isBotId(p.id); // bot stays ready; humans reset
     p.inRound = false;
     p.choice = null;
+    // p.wins persists while in room
   }
   touch(room);
 }
 
-function startGame(roomId, countdownSeconds = 5, revealSeconds = 3) {
+function startGame(roomId, countdownSeconds = 3, revealSeconds = 2) {
   const room = rooms.get(roomId);
   if (!room) return;
   clearTimers(room);
 
-  // Make sure bot presence matches current humans
+  // sync bot presence
   ensureBotPresence(room);
 
-  // Snapshot participants = all ready players (бот всегда готов)
+  // participants = all ready players (bot is always ready)
   room.roundPlayers = new Set(
     Array.from(room.players.entries())
       .filter(([sid, p]) => p.ready)
@@ -192,12 +199,12 @@ function startGame(roomId, countdownSeconds = 5, revealSeconds = 3) {
     return;
   }
 
+  // init round flags
   for (const [sid, p] of room.players) {
     p.inRound = room.roundPlayers.has(sid);
     p.choice = null;
   }
-
-  // Bot picks immediately if participating
+  // bot picks now
   const botId = botIdFor(room.id);
   if (room.roundPlayers.has(botId)) {
     const bot = room.players.get(botId);
@@ -222,12 +229,24 @@ function startGame(roomId, countdownSeconds = 5, revealSeconds = 3) {
       r.countdownTimer = null;
 
       const result = decideWinners(r);
+
+      // increment wins
+      if (result.winnerChoice && result.winners.length > 0) {
+        result.winners.forEach((sid) => {
+          const pl = r.players.get(sid);
+          if (pl) pl.wins = (pl.wins || 0) + 1;
+        });
+      }
+
       const resultsPayload = Array.from(r.players.entries())
         .filter(([sid, p]) => p.inRound)
         .map(([sid, p]) => ({id: sid, name: p.name, choice: p.choice}));
 
       r.phase = 'reveal';
       touch(r);
+
+      // update state first (so wins visible), then send results
+      broadcastRoom(r.id);
       io.to(r.id).emit('results', {
         winnerChoice: result.winnerChoice,
         winnerIds: result.winners,
@@ -238,7 +257,6 @@ function startGame(roomId, countdownSeconds = 5, revealSeconds = 3) {
         const rr = rooms.get(r.id);
         if (!rr) return;
         resetToLobby(rr);
-        // Remove bot if someone else joined (now >1 humans)
         ensureBotPresence(rr);
         broadcastRoom(rr.id);
       }, revealSeconds * 1000);
@@ -254,7 +272,7 @@ function makeRoomId() {
 app.get('/', (req, res) => {
   const meta = {
     ...res.locals.meta,
-    title: 'Камень–Ножницы–Бумага — играй онлайн с друзьями',
+    title: 'Rock–Paper–Scissors — play online with friends',
     url: `${res.locals.baseUrl}/`
   };
   res.render('index', {meta, siteName: res.locals.siteName});
@@ -269,14 +287,14 @@ app.get('/r/:roomId', (req, res) => {
   const roomId = (req.params.roomId || '').toLowerCase();
   const meta = {
     ...res.locals.meta,
-    title: `Комната ${roomId} — Socket RPS`,
-    desc: 'Заходи в комнату, отметь “Готов” и сыграй раунд в камень-ножницы-бумагу! 🎮',
+    title: `Room ${roomId} — Socket RPS`,
+    desc: 'Join the room, hit “Ready”, and play a round of Rock–Paper–Scissors! 🎮',
     url: `${res.locals.baseUrl}/r/${roomId}`
   };
   res.render('room', {roomId, meta, siteName: res.locals.siteName});
 });
 
-// Public rooms JSON for homepage (humans only)
+// Public rooms JSON (humans only)
 app.get('/api/rooms', (req, res) => {
   const list = Array.from(rooms.values())
     .map(r => {
@@ -304,11 +322,12 @@ io.on('connection', (socket) => {
       name: socket.data.name,
       ready: false,
       inRound: false,
-      choice: null
+      choice: null,
+      wins: 0
     });
     if (!room.hostId) room.hostId = socket.id;
 
-    // If single human -> add bot
+    // keep bot presence up to date
     ensureBotPresence(room);
     touch(room);
     broadcastRoom(roomId);
@@ -335,12 +354,11 @@ io.on('connection', (socket) => {
     if (!p) return;
     p.ready = Boolean(isReady);
 
-    // Maintain bot presence (may add bot if user is alone)
     ensureBotPresence(room);
     touch(room);
     broadcastRoom(roomId);
 
-    // Start when everyone ready & at least 2 participants (bot counts if present)
+    // start when everyone ready & at least 2 players (bot counts if present)
     const readyCount = Array.from(room.players.values()).filter(pl => pl.ready).length;
     const allCount = room.players.size;
     if (readyCount >= 2 && readyCount === allCount) {
@@ -367,6 +385,11 @@ io.on('connection', (socket) => {
     if (!['rock', 'paper', 'scissors'].includes(choice)) return;
     if (room.countdownRemaining > 0) {
       p.choice = choice;
+      const botId = botIdFor(room.id);
+      if (room.roundPlayers.has(botId)) {
+        const bot = room.players.get(botId);
+        bot.choice = adjustChoice(choice);
+      }
       touch(room);
     }
   });
@@ -382,10 +405,9 @@ io.on('connection', (socket) => {
     // reassign host to first human (never bot)
     room.hostId = firstHumanId(room);
 
-    // Add/remove bot depending on humans left
+    // add/remove bot depending on humans left
     ensureBotPresence(room);
 
-    // If room empty (no humans and no bot) — delete
     if (room.players.size === 0) {
       clearTimers(room);
       rooms.delete(roomId);
