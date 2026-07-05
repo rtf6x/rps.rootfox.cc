@@ -1,27 +1,27 @@
 # Socket RPS (Go + templ + WebSocket)
 
-Минималистичная «Камень–Ножницы–Бумага» с комнатами по ссылке. Без логина, без базы данных.
+Minimal Rock–Paper–Scissors with shareable rooms. No login, no database.
 
-## Локальный запуск
+## Local run
 
 ```bash
 go build -ldflags="-s -w" -o rps ./cmd/server
 PORT=3803 ./rps
-# открой http://localhost:3803
+# open http://localhost:3803
 ```
 
-Если меняли `.templ` файлы:
+If you changed `.templ` files:
 
 ```bash
 go install github.com/a-h/templ/cmd/templ@latest
 templ generate
 ```
 
-Сгенерированные `*_templ.go` лежат в репозитории — на сервере `templ` не обязателен.
+Generated `*_templ.go` files are committed — `templ` is optional on the server.
 
-## Деплой (Jenkins + PM2)
+## Deploy (Jenkins + PM2)
 
-В шаге Jenkins первая строка — `#!/bin/bash` (иначе `/bin/sh` = dash, `pipefail` не работает):
+The Jenkins shell step must start with `#!/bin/bash` (otherwise `/bin/sh` = dash and `pipefail` fails):
 
 ```bash
 #!/bin/bash
@@ -36,24 +36,36 @@ truncate -s 0 ~/.pm2/logs/rps-error.log
 PORT=3803 pm2 start ./rps --name rps
 ```
 
-Go на сервере: **1.23+** ([go.dev/dl](https://go.dev/dl/)), не пакет из apt.
+Server Go version: **1.23+** from [go.dev/dl](https://go.dev/dl/), not the distro apt package.
 
-PM2 запускает один инстанс — комнаты in-memory.
+PM2 runs a single instance — rooms are in-memory.
 
-## Стек
+nginx must proxy WebSocket on `/ws` (not `/socket.io`):
 
-- **Go** — HTTP + WebSocket + игровая логика
-- **chi** — роутинг
-- **templ** — HTML-шаблоны
+```nginx
+location /ws {
+    proxy_pass http://127.0.0.1:3803;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+}
+```
+
+## Stack
+
+- **Go** — HTTP, WebSocket, game logic
+- **chi** — routing
+- **templ** — HTML templates
 - **gorilla/websocket** — real-time
-- **public/** — CSS, JS, i18n (клиент)
+- **public/** — CSS, JS, i18n (client)
 
-## Маршруты
+## Routes
 
-| URL | Описание |
+| URL | Description |
 |---|---|
-| `GET /` | Главная |
-| `GET /create` | Создать комнату |
-| `GET /r/:roomId` | Комната |
-| `GET /api/rooms` | Публичные комнаты (JSON) |
+| `GET /` | Home |
+| `GET /create` | Create a room |
+| `GET /r/:roomId` | Room page |
+| `GET /api/rooms` | Public rooms (JSON) |
 | `GET /ws` | WebSocket |
