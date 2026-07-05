@@ -1,0 +1,75 @@
+package templates
+
+import "gitlab.com/rootfox/rps.rootfox.cc/internal/view"
+
+templ Room(data view.RoomPageData) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			@head(data.PageData)
+		</head>
+		<body data-page="room" data-room-id={ data.RoomID }>
+			<div class="wrap">
+				<header class="top between">
+					<div class="row gap">
+						<a class="muted" href="/" data-i18n="header.back">← Home</a>
+						<div class="row gap">
+							<img class="logo small" src="/logo.png" alt={ data.SiteName }/>
+							<div class="badge">
+								<span data-i18n="room.header.room">Room</span>:
+								<code id="roomCode">{ data.RoomID }</code>
+							</div>
+						</div>
+					</div>
+					<div class="row gap">
+						<button class="btn ghost tiny" id="langSwitch" title="Language">EN</button>
+						<label class="switch" title="toggle visibility">
+							<input type="checkbox" id="publicToggle"/>
+							<span class="slider"></span>
+							<span class="switch-text" id="publicToggleLabel" data-i18n="room.visibility.on">Public</span>
+						</label>
+						<button class="btn ghost" id="copyLinkBtn" data-i18n="header.copy_link">🔗 Copy link</button>
+					</div>
+				</header>
+				<main class="grid">
+					<section class="card p2">
+						<h2 data-i18n="room.players">Players</h2>
+						<ul id="players" class="players"></ul>
+					</section>
+					<section class="card p2">
+						<div class="row between">
+							<div>
+								<label for="name" data-i18n="room.name">Your name</label>
+								<input id="name" type="text" maxlength="24" data-i18n-placeholder="room.name_placeholder" placeholder="Player"/>
+							</div>
+							<div class="self-end">
+								<button id="saveNameBtn" class="btn ghost" data-i18n="room.save">Save</button>
+							</div>
+						</div>
+						<div class="divider"></div>
+						<div id="lobby" class="state">
+							<p data-i18n="room.lobby.text">Press “Ready” and wait for others. When everyone is ready, the round starts.</p>
+							<button id="readyBtn" class="btn" data-i18n="room.readyBtn.ready">Ready</button>
+						</div>
+						<div id="countdown" class="state hidden center">
+							<div class="timer-ring" id="timerRing"><div class="timer" id="timer">7</div></div>
+							<div class="choices row gap center">
+								<button class="choice" data-choice="rock" data-i18n="choice.rock">✊ Rock</button>
+								<button class="choice" data-choice="paper" data-i18n="choice.paper">✋ Paper</button>
+								<button class="choice" data-choice="scissors" data-i18n="choice.scissors">✌️ Scissors</button>
+							</div>
+							<p class="muted" data-i18n="room.countdown.hint">Pick before time runs out.</p>
+						</div>
+						<div id="reveal" class="state hidden">
+							<h3 data-i18n="room.reveal.title">Results</h3>
+							<div id="results" class="results"></div>
+						</div>
+					</section>
+				</main>
+			</div>
+			<script src="/js/ws.js"></script>
+			<script src="/js/i18n.js"></script>
+			<script src="/js/room.js"></script>
+		</body>
+	</html>
+}

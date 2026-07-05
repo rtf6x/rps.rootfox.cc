@@ -1,7 +1,9 @@
 // public/js/room.js
 (function () {
-  const roomId = window.__ROOM_ID__;
-  const socket = io();
+  const roomId = document.body.getAttribute('data-room-id');
+  const socket = createGameSocket(
+    (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws'
+  );
   const t = (k) => (window.i18n && window.i18n.t) ? window.i18n.t(k) : k;
 
   // ---------- DOM ----------
@@ -19,9 +21,6 @@
     publicToggleLabel: document.getElementById('publicToggleLabel'),
   };
 
-  socket.on('connect', () => { myId = socket.id; });
-
-  // ---------- FULLSCREEN OVERLAY TIMER ----------
   let overlay = null, panel = null, digitWrap = null, digitA = null, digitB = null, useA = true, overlayChoices = null;
 
   function buildOverlay() {
@@ -120,7 +119,11 @@
   const storedName = localStorage.getItem('rpsName');
   const defaultName = storedName || `Player-${Math.random().toString(36).slice(2, 6)}`;
   if (el.name) el.name.value = defaultName;
-  socket.emit('joinRoom', { roomId, name: el.name ? el.name.value : defaultName });
+
+  socket.on('connect', () => {
+    myId = socket.id;
+    socket.emit('joinRoom', { roomId, name: el.name ? el.name.value : defaultName });
+  });
 
   el.saveNameBtn && el.saveNameBtn.addEventListener('click', () => {
     const v = (el.name?.value || '').trim();

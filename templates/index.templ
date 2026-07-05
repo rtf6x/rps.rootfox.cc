@@ -1,0 +1,45 @@
+package templates
+
+import "gitlab.com/rootfox/rps.rootfox.cc/internal/view"
+
+templ Index(data view.PageData) {
+	<!doctype html>
+	<html lang="en">
+		<head>
+			@head(data)
+		</head>
+		<body data-page="index">
+			<div class="wrap">
+				<header class="top between">
+					<div class="row gap">
+						<img class="logo" src="/logo.png" alt={ data.SiteName + " logo" }/>
+						<h1 class="brand-title" data-i18n="app.title">Rock–Paper–Scissors</h1>
+					</div>
+					<div class="row gap">
+						<p class="muted small" data-i18n="app.tagline">Tiny real-time game. No signup, no database.</p>
+						<button id="langSwitch" class="btn ghost tiny" title="Language">EN</button>
+					</div>
+				</header>
+				<main>
+					<section class="hero center">
+						<h2 class="hero-title" data-i18n="index.create.title">Create a room</h2>
+						<p class="hero-lead muted" data-i18n="index.hero.lead">
+							Spin up a room in seconds, share the link with friends, and play in real time. No signup, no database.
+						</p>
+						<a class="btn big" href="/create" data-i18n="index.create.button">Create room</a>
+					</section>
+					<section class="list-block">
+						<div class="row between">
+							<h2 data-i18n="index.public.title">Public rooms</h2>
+							<button class="btn ghost tiny" id="refreshRooms" data-i18n="index.public.refresh">Refresh</button>
+						</div>
+						<ul class="rooms" id="roomsList"></ul>
+						<p class="muted" id="noRooms" data-i18n="index.public.empty">No public rooms</p>
+					</section>
+				</main>
+			</div>
+			<script src="/js/i18n.js"></script>
+			<script src="/js/index.js"></script>
+		</body>
+	</html>
+}

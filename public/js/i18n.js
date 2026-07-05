@@ -5,7 +5,7 @@
       'title.index': 'Rock–Paper–Scissors — Socket RPS',
       'title.room': (id) => `Room ${id} — Socket RPS`,
       'app.title': 'Rock–Paper–Scissors',
-      'app.tagline': 'Tiny Socket.IO + EJS game. No signup, no database.',
+      'app.tagline': 'Tiny real-time game. No signup, no database.',
 
       'index.hero.lead': 'Spin up a room in seconds, share the link with friends, and play in real time. No signup, no database.',
       'index.create.title': 'Create a room',
