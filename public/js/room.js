@@ -180,11 +180,20 @@
     });
   }
 
+  function sortByName(players) {
+    return [...(players || [])].sort((a, b) => {
+      const na = (a.name || '').toLowerCase();
+      const nb = (b.name || '').toLowerCase();
+      if (na !== nb) return na.localeCompare(nb);
+      return (a.id || '').localeCompare(b.id || '');
+    });
+  }
+
   // ---------- Render players ----------
   function renderPlayers(state) {
     if (!el.players) return;
     el.players.innerHTML = '';
-    (state.players || []).forEach(p => {
+    sortByName(state.players).forEach(p => {
       const li = document.createElement('li');
 
       const dot = document.createElement('div');
@@ -274,7 +283,7 @@
       null: '—'
     };
 
-    players.forEach((p, idx) => {
+    sortByName(players).forEach((p, idx) => {
       const card = document.createElement('div');
       card.className = 'result-card' + (winnerIds.includes(p.id) ? ' win' : '');
       card.style.animationDelay = (idx * 40) + 'ms';

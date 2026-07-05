@@ -21,9 +21,10 @@ templ generate
 
 ## Деплой (Jenkins + PM2)
 
-Сборка на сервере (как сейчас):
+В шаге Jenkins первая строка — `#!/bin/bash` (иначе `/bin/sh` = dash, `pipefail` не работает):
 
 ```bash
+#!/bin/bash
 set -euo pipefail
 export PATH=/usr/local/go/bin:$PATH
 templ generate 2>/dev/null || true

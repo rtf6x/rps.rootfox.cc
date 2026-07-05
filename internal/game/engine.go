@@ -240,6 +240,8 @@ func (e *Engine) runCountdown(roomID string, ticker *time.Ticker, revealSeconds 
 				})
 			}
 
+			sortResultPlayers(resultsPlayers)
+
 			room.Phase = PhaseReveal
 			Touch(room)
 			results = ResultsPayload{

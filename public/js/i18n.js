@@ -41,7 +41,7 @@
       'title.index': 'Камень–Ножницы–Бумага — Socket RPS',
       'title.room': (id) => `Комната ${id} — Socket RPS`,
       'app.title': 'Камень–Ножницы–Бумага',
-      'app.tagline': 'Мини-приложение на Socket.IO + EJS. Без регистрации, без БД.',
+      'app.tagline': 'Мини-игра в реальном времени. Без регистрации, без БД.',
 
       'index.hero.lead': 'Создай комнату за секунду, отправь ссылку друзьям и играйте в реальном времени. Без регистрации и без базы данных.',
       'index.create.title': 'Создай комнату',
@@ -87,10 +87,11 @@
 
   let current = detectLang();
 
-  function t(key) {
+  function t(key, ...args) {
     const dict = messages[current] || messages.en;
     const val = dict[key];
-    return typeof val === 'function' ? val(window.__ROOM_ID__) : (val || key);
+    if (typeof val === 'function') return val(...args);
+    return val || key;
   }
 
   function apply() {
@@ -102,7 +103,10 @@
     });
     const page = document.body && document.body.getAttribute('data-page');
     if (page === 'index') document.title = t('title.index');
-    if (page === 'room') document.title = t('title.room');
+    if (page === 'room') {
+      const roomId = document.body.getAttribute('data-room-id') || '';
+      document.title = t('title.room', roomId);
+    }
     const btn = document.getElementById('langSwitch');
     if (btn) btn.textContent = current.toUpperCase();
   }

@@ -104,6 +104,8 @@ func BuildPublicRoomState(room *Room) PublicRoomState {
 		})
 	}
 
+	sortPublicPlayers(players)
+
 	return PublicRoomState{
 		ID:                 room.ID,
 		Phase:              room.Phase,
