@@ -9,8 +9,8 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/game"
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/ws"
+	"github.com/rtf6x/rps.rootfox.cc/internal/game"
+	"github.com/rtf6x/rps.rootfox.cc/internal/ws"
 )
 
 func TestJoinRoomFlow(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/view"
+	"github.com/rtf6x/rps.rootfox.cc/internal/view"
 )
 
 const siteName = "Socket RPS"

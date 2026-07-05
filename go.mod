@@ -1,4 +1,4 @@
-module gitlab.com/rootfox/rps.rootfox.cc
+module github.com/rtf6x/rps.rootfox.cc
 
 go 1.25.0
 

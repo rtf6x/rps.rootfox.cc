@@ -10,10 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/config"
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/game"
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/httpx"
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/ws"
+	"github.com/rtf6x/rps.rootfox.cc/internal/config"
+	"github.com/rtf6x/rps.rootfox.cc/internal/game"
+	"github.com/rtf6x/rps.rootfox.cc/internal/httpx"
+	"github.com/rtf6x/rps.rootfox.cc/internal/ws"
 )
 
 func main() {

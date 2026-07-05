@@ -8,7 +8,7 @@ package templates
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "gitlab.com/rootfox/rps.rootfox.cc/internal/view"
+import "github.com/rtf6x/rps.rootfox.cc/internal/view"
 
 func Room(data view.RoomPageData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {

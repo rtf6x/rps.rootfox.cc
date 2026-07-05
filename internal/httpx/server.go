@@ -9,10 +9,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/game"
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/view"
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/ws"
-	"gitlab.com/rootfox/rps.rootfox.cc/templates"
+	"github.com/rtf6x/rps.rootfox.cc/internal/game"
+	"github.com/rtf6x/rps.rootfox.cc/internal/view"
+	"github.com/rtf6x/rps.rootfox.cc/internal/ws"
+	"github.com/rtf6x/rps.rootfox.cc/templates"
 )
 
 type Server struct {

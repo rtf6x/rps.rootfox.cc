@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 
-	"gitlab.com/rootfox/rps.rootfox.cc/internal/game"
+	"github.com/rtf6x/rps.rootfox.cc/internal/game"
 )
 
 const (
