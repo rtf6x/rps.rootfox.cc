@@ -29,11 +29,11 @@ set -euo pipefail
 export PATH=/usr/local/go/bin:$PATH
 templ generate 2>/dev/null || true
 go build -ldflags="-s -w" -o rps ./cmd/server
-pm2 stop --silent rps || :
-pm2 delete --silent rps || :
-truncate -s 0 ~/.pm2/logs/rps-out.log
-truncate -s 0 ~/.pm2/logs/rps-error.log
-PORT=3803 pm2 start ./rps --name rps
+pm2 stop --silent rps.rootfox.cc || :
+pm2 delete --silent rps.rootfox.cc || :
+truncate -s 0 ~/.pm2/logs/rps.rootfox.cc-out.log
+truncate -s 0 ~/.pm2/logs/rps.rootfox.cc-error.log
+PORT=3803 pm2 start ./rps --name rps.rootfox.cc
 ```
 
 Server Go version: **1.23+** from [go.dev/dl](https://go.dev/dl/), not the distro apt package.
